@@ -9,6 +9,7 @@ import md02 from '../docs/monographs/02-apsidal-braking-and-net-capture.md?raw';
 import md03 from '../docs/monographs/03-contactless-electromagnetic-manipulation.md?raw';
 import md04 from '../docs/monographs/04-end-of-life-disposal-energetics.md?raw';
 import md05 from '../docs/monographs/05-v1-audit-and-v2-physics-mvp.md?raw';
+import md06 from '../docs/monographs/06-v2-assessment-test-rig-and-drone-roadmap.md?raw';
 
 import compReadme from '../monographs/README.md?raw';
 import comp01 from '../monographs/01_leo_debris_environment_and_removal_approaches.md?raw';
@@ -73,6 +74,14 @@ const VOLUMES: MonographEntry[] = [
     shortTitle: 'Professor Systems Audit & v2 Physics MVP',
     fileName: '05-v1-audit-and-v2-physics-mvp.md',
     markdown: md05,
+  },
+  {
+    id: '06-roadmap',
+    series: 'physics',
+    code: 'VOL. 06',
+    shortTitle: 'v2 Audit, Drop-Test Rig & Flight Drone Roadmap',
+    fileName: '06-v2-assessment-test-rig-and-drone-roadmap.md',
+    markdown: md06,
   },
   {
     id: 'companion-index',
