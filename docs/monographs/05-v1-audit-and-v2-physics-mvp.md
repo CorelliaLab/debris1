@@ -113,6 +113,17 @@ Under **Article VIII of the 1967 Outer Space Treaty** and the **1972 Liability C
 
 ---
 
+### Cross-Series Integration with Companion Monograph Series (`monographs/` Vols. I–IV)
+
+This repository also hosts a companion 4-volume survey series ([`monographs/README.md`](../../monographs/README.md)) covering late-2026 LEO debris statistics, COTS host platforms, paradigm-shifting breakthroughs, and the commercial/sovereign ADR industry landscape. Synthesizing both series eliminates duplicated research and reveals four concrete hardware/physics hooks worth exposing in Simulator v2+:
+
+- **Realistic Bus SWaP-C Parameters (Companion Vol. II):** Parameterize v2 drone dry mass, power, and $I_{\text{sp}}$ directly from flight-proven buses (e.g., ESPA-class *Apex Aries* / agile RPO *Impulse Mira* / *Starfish Otter* for HTS/net servicers, and *K2 Space Mega* for pulsed 355 nm UV laser sweepers) plus realistic **3-craft ReBCO HTS coil cages** with $2.1\text{ kg}$ cryocoolers.
+- **Just-in-Time Collision Avoidance (JCA) Gas-Puff / Ice-Curtain Mode (Companion Vols. I–II):** An agile RPO patrol dispersing a localized $20\text{ kg}$ $\text{Xe}/\text{CO}_2$-mist cloud ahead of an imminent conjunction can nudge an 8-tonne derelict by $3\text{–}7\text{ km}$ within 12–24 hours—a strong v2.1/v3 scenario candidate.
+- **ReDSHIFT $J_2$–SRP Resonant Deorbit Highways & Bare EDT Kits (Companion Vols. I & III):** Deploying compact **E.T.PACK-F** bare electrodynamic tether kits below $1{,}000\text{ km}$ or exploiting natural $J_2$–SRP chaos resonances near $i \approx 40^\circ$ and $80^\circ$ ($\Delta v \le 100\text{ m/s}$ up to $3{,}000\text{ km}$) reinforces our Gap 3 & Gap 7 conclusions.
+- **Closed-Loop Orbital Metallurgy / Solid-Metal Electric Propulsion (Companion Vol. III):** Smelting harvested aluminum debris into thruster propellant (*CisLunar / Magdrive / Neumann / DEXTER*) offers the only physically credible long-term path to breaking **both** the Tsiolkovsky plane-change wall (Monograph 01) and the stratospheric $\text{Al}_2\text{O}_3$ ozone externality (Monograph 04).
+
+---
+
 ## 3. Prioritizing the Version 2 Physics MVP
 
 Attempting to implement all 14 domains in full research-grade fidelity inside a real-time browser Three.js simulator would overwhelm both the user interface and frame budget. As systems engineers, we score every candidate upgrade across three criteria (**1–5 scale**):

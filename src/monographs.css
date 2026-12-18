@@ -200,6 +200,20 @@ body {
   gap: 4px;
 }
 
+.sidebar-group-title {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 14px 4px 4px;
+}
+
+.sidebar-group-title:first-child {
+  margin-top: 2px;
+}
+
 .vol-btn {
   width: 100%;
   text-align: left;
