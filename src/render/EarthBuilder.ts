@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { R_ATMO_BURN, R_ATMO_HALO, R_PLANET, SUN_DIRECTION } from '../sim/constants';
+import { getSpouaBodyUnitVector } from '../sim/orbitalMath';
 import type { GlobeStyle } from '../sim/types';
 
 /**
@@ -176,6 +177,12 @@ export class EarthObject {
   private atmosphereHalo: THREE.Mesh;
   private burnShell: THREE.Mesh;
   private burnShellWire: THREE.LineSegments;
+  private spouaOrbitFrame = new THREE.Group();
+  private spouaGroup = new THREE.Group();
+  private spouaCapMat: THREE.MeshBasicMaterial;
+  private spouaOuterRingMat: THREE.MeshBasicMaterial;
+  private spouaInnerRingMat: THREE.MeshBasicMaterial;
+  private cloudDriftRad = 0;
 
   constructor() {
     const { albedoMap, roughnessMap, cloudMap } = generateEarthTextures();
@@ -296,6 +303,69 @@ export class EarthObject {
       })
     );
     this.group.add(this.burnShellWire);
+
+    // 6. Point Nemo / SPOUA Uninhabited Ocean Re-Entry Corridor (curved spherical cap!)
+    const capRadius = R_PLANET + 0.075;
+    const outerTheta = (26.0 * Math.PI) / 180;
+    const innerTheta = (13.0 * Math.PI) / 180;
+
+    this.spouaCapMat = new THREE.MeshBasicMaterial({
+      color: '#14b8a6',
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const capGeo = new THREE.SphereGeometry(capRadius, 40, 16, 0, Math.PI * 2, 0, outerTheta);
+    this.spouaGroup.add(new THREE.Mesh(capGeo, this.spouaCapMat));
+
+    this.spouaOuterRingMat = new THREE.MeshBasicMaterial({
+      color: '#2dd4bf',
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+    });
+    const outerRingGeo = new THREE.TorusGeometry(
+      capRadius * Math.sin(outerTheta),
+      0.032,
+      10,
+      64
+    );
+    outerRingGeo.rotateX(Math.PI / 2);
+    const outerRing = new THREE.Mesh(outerRingGeo, this.spouaOuterRingMat);
+    outerRing.position.y = capRadius * Math.cos(outerTheta);
+    this.spouaGroup.add(outerRing);
+
+    this.spouaInnerRingMat = new THREE.MeshBasicMaterial({
+      color: '#5eead4',
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+    });
+    const innerRingGeo = new THREE.TorusGeometry(
+      capRadius * Math.sin(innerTheta),
+      0.022,
+      8,
+      48
+    );
+    innerRingGeo.rotateX(Math.PI / 2);
+    const innerRing = new THREE.Mesh(innerRingGeo, this.spouaInnerRingMat);
+    innerRing.position.y = capRadius * Math.cos(innerTheta);
+    this.spouaGroup.add(innerRing);
+
+    // Central Point Nemo beacon marker
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 14, 12),
+      new THREE.MeshBasicMaterial({ color: '#99f6e4' })
+    );
+    beacon.position.y = capRadius + 0.03;
+    this.spouaGroup.add(beacon);
+
+    // Orient spherical cap north pole (+Y) along Earth-fixed Point Nemo unit vector
+    const spouaDir = getSpouaBodyUnitVector();
+    this.spouaGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), spouaDir);
+    this.spouaOrbitFrame.add(this.spouaGroup);
+    this.group.add(this.spouaOrbitFrame);
   }
 
   public setStyle(style: GlobeStyle): void {
@@ -314,8 +384,19 @@ export class EarthObject {
     (this.burnShellWire.material as THREE.LineBasicMaterial).opacity = emphasize ? 0.24 : 0.09;
   }
 
-  public update(dt: number): void {
-    this.earthMesh.rotation.y += dt * 0.025;
-    this.cloudMesh.rotation.y += dt * 0.036;
+  public setSpouaZone(visible: boolean, emphasize: boolean): void {
+    this.spouaGroup.visible = visible;
+    this.spouaCapMat.opacity = emphasize ? 0.3 : 0.13;
+    this.spouaOuterRingMat.opacity = emphasize ? 0.9 : 0.45;
+    this.spouaInnerRingMat.opacity = emphasize ? 0.65 : 0.3;
+  }
+
+  public syncRotation(earthRotationRad: number, dt: number): void {
+    this.cloudDriftRad += dt * 0.011;
+    this.earthMesh.rotation.y = earthRotationRad;
+    this.blueprintMesh.rotation.y = earthRotationRad;
+    this.blueprintGrid.rotation.y = earthRotationRad;
+    this.spouaOrbitFrame.rotation.y = earthRotationRad;
+    this.cloudMesh.rotation.y = earthRotationRad + this.cloudDriftRad;
   }
 }

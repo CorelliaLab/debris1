@@ -8,10 +8,12 @@ import { OrbitalSimulation } from './sim/physics';
 import { SCENARIO_PRESETS } from './sim/presets';
 import type { CameraMode, DisposalMode, VisualConfig } from './sim/types';
 import { ControlPanel } from './ui/ControlPanel';
+import { TelemetryChart } from './ui/TelemetryChart';
 
 const canvas = document.getElementById('sim-canvas') as HTMLCanvasElement;
+const chartCanvas = document.getElementById('telemetry-chart') as HTMLCanvasElement;
 
-// Boot with the Cloud Pinch or Sketch Single preset — start with Sketch Single (their drawing!)
+// Boot with v2 Scenario 1: Co-orbital 6-DOF Stage Detumbling -> Safe Net Capture
 const initialPreset = SCENARIO_PRESETS[0];
 const sim = new OrbitalSimulation(initialPreset);
 
@@ -20,14 +22,16 @@ const visuals: VisualConfig = {
   showOrbitLines: true,
   showMagneticField: true,
   showAtmosphereShell: true,
+  showSpouaZone: true,
   showTrails: true,
-  globeStyle: initialPreset.globeStyle ?? 'earth',
+  globeStyle: 'earth',
 };
 
 const sceneManager = new SceneManager(canvas);
 const earth = new EarthObject();
 const droneSwarm = new DroneSwarmRenderer();
 const debrisRenderer = new DebrisRenderer();
+const telemetryChart = new TelemetryChart(chartCanvas);
 
 sceneManager.scene.add(earth.group);
 sceneManager.scene.add(droneSwarm.group);
@@ -35,21 +39,11 @@ sceneManager.scene.add(debrisRenderer.group);
 
 let isPaused = false;
 let timeScale = 1.0;
+let chartVisible = true;
 
 function getLeadDebrisPosition(): THREE.Vector3 | null {
-  const activeId = sim.swarm.activeTrajectoryId;
-  let sum = new THREE.Vector3();
-  let count = 0;
-  for (const p of sim.particles) {
-    if (
-      (p.state === 'orbiting' || p.state === 'burning' || p.state === 'escaped_solar') &&
-      (!activeId || p.trajectoryId === activeId)
-    ) {
-      sum.add(p.position);
-      count++;
-    }
-  }
-  if (count > 0) return sum.divideScalar(count);
+  const lead = sim.getLeadTargetParticle();
+  if (lead) return lead.position.clone();
   const fallback = sim.particles.find((p) => p.state !== 'burned_up');
   return fallback ? fallback.position.clone() : null;
 }
@@ -59,6 +53,10 @@ function syncVisualFlags(): void {
   earth.setAtmosphereShell(
     visuals.showAtmosphereShell,
     sim.swarmConfig.disposalMode === 'atmosphere'
+  );
+  earth.setSpouaZone(
+    visuals.showSpouaZone,
+    sim.swarmConfig.disposalMode === 'atmosphere' || sim.swarmConfig.targetSpoua
   );
   sceneManager.setSolarGuideVisibility(sim.swarmConfig.disposalMode);
 }
@@ -129,9 +127,31 @@ const ui = new ControlPanel(sim, visuals, {
   onVisualsChanged: () => {
     syncVisualFlags();
   },
+
+  onChartVisibilityChanged: (visible: boolean) => {
+    chartVisible = visible;
+    if (visible) {
+      telemetryChart.resize();
+      telemetryChart.render(sim.telemetryHistory);
+    }
+  },
 });
 
 syncVisualFlags();
+earth.syncRotation(sim.swarm.earthRotationRad, 0);
+sceneManager.setCameraMode(
+  initialPreset.cameraMode,
+  sim.swarm.position,
+  sim.swarm.normal,
+  getLeadDebrisPosition(),
+  sim.swarm.allIntersections[0]?.position ?? null,
+  sim.swarmConfig.disposalMode,
+  true
+);
+
+window.addEventListener('resize', () => {
+  if (chartVisible) telemetryChart.resize();
+});
 
 let prevTime = performance.now();
 let uiAccum = 0;
@@ -143,8 +163,9 @@ function animate(now: number): void {
 
   if (!isPaused) {
     sim.step(rawDt, timeScale);
-    earth.update(rawDt * timeScale);
   }
+
+  earth.syncRotation(sim.swarm.earthRotationRad, isPaused ? 0 : rawDt * timeScale);
 
   droneSwarm.update(
     isPaused ? 0 : rawDt,
@@ -157,8 +178,8 @@ function animate(now: number): void {
     isPaused ? 0 : rawDt,
     sim.trajectories,
     sim.particles,
+    sim.swarm,
     sim.swarm.allIntersections,
-    sim.swarm.activeTrajectoryId,
     visuals
   );
 
@@ -171,13 +192,17 @@ function animate(now: number): void {
 
   sceneManager.render();
 
-  // Throttle DOM telemetry updates to ~15Hz for crisp smooth framerate
+  // Throttle DOM telemetry & canvas strip chart updates to ~15 Hz
   uiAccum += rawDt;
   if (uiAccum >= 0.065) {
     uiAccum = 0;
     ui.updateTelemetry(sim.getTelemetry());
+    if (chartVisible) {
+      telemetryChart.render(sim.telemetryHistory);
+    }
   }
 }
 
 ui.updateTelemetry(sim.getTelemetry());
+telemetryChart.render(sim.telemetryHistory);
 requestAnimationFrame(animate);
