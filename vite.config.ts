@@ -11,6 +11,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         monographs: resolve(__dirname, 'monographs.html'),
+        video: resolve(__dirname, 'video.html'),
       },
     },
   },

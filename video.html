@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Explainer Video // Cleaning Up Space Junk Without Touching It</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='8' fill='%230ea5e9'/%3E%3Cellipse cx='16' cy='16' rx='14' ry='5.5' fill='none' stroke='%23e2e8f0' stroke-width='1.8' transform='rotate(-22 16 16)'/%3E%3Ccircle cx='27' cy='12' r='2.5' fill='%23ef4444'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="description"
+      content="Watch and download the 2:36 narrated 1080p explainer video covering the top 3 contactless LEO debris removal approaches: Magnetic Detumble + Net Tug, Ion Beam Shepherd, and Pulsed UV Laser."
+    />
+    <meta property="og:title" content="Cleaning Up Space Junk Without Touching It (2:36 Explainer)" />
+    <meta
+      property="og:description"
+      content="The top 3 physics-proven contactless ways to eliminate Low Earth Orbit debris — rendered live from our Three.js orbital workbench."
+    />
+    <meta property="og:image" content="./media/video_poster.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div class="video-shell">
+      <header class="topbar">
+        <div class="topbar-left">
+          <a href="./index.html" class="nav-pill" id="link-back-sim">← 3D Simulator</a>
+          <span class="topbar-sep" aria-hidden="true">/</span>
+          <div class="topbar-brand">
+            <span class="topbar-kicker">CORELLIALAB // DEBRIS1</span>
+            <span class="topbar-title">Explainer Video</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <a href="./monographs.html" class="top-btn" id="link-monographs">Monographs (10) ↗</a>
+          <a
+            href="./media/leo_debris_removal_explainer_1080p.mp4"
+            download="leo_debris_removal_explainer_1080p.mp4"
+            class="top-btn primary"
+            id="btn-download-top"
+          >
+            Download 1080p MP4 ↓
+          </a>
+        </div>
+      </header>
+
+      <main class="theater-layout">
+        <!-- Primary 16:9 Video Stage & Details -->
+        <section class="stage-column">
+          <div class="player-frame">
+            <video
+              id="explainer-video"
+              controls
+              playsinline
+              preload="metadata"
+              poster="./media/video_poster.jpg"
+            >
+              <source src="./media/leo_debris_removal_explainer_1080p.mp4" type="video/mp4" />
+              Your browser does not support HTML5 MP4 playback.
+            </video>
+          </div>
+
+          <div class="meta-card">
+            <div class="meta-header">
+              <div>
+                <h1 class="video-heading">Cleaning Up Space Junk Without Touching It</h1>
+                <div class="spec-row">
+                  <span>2:36</span>
+                  <span>·</span>
+                  <span>1920×1080 · 30 fps</span>
+                  <span>·</span>
+                  <span>H.264 / AAC Stereo</span>
+                  <span>·</span>
+                  <span>Narrated + Burned-In Captions</span>
+                  <span>·</span>
+                  <span>X / Twitter Ready</span>
+                </div>
+              </div>
+              <div class="action-bar">
+                <div class="speed-group" role="group" aria-label="Playback speed">
+                  <button type="button" class="speed-btn active" data-rate="1">1×</button>
+                  <button type="button" class="speed-btn" data-rate="1.25">1.25×</button>
+                  <button type="button" class="speed-btn" data-rate="1.5">1.5×</button>
+                </div>
+                <button type="button" class="top-btn" id="btn-copy-link">Copy Link</button>
+                <a
+                  href="./media/leo_debris_removal_explainer_1080p.mp4"
+                  download="leo_debris_removal_explainer_1080p.mp4"
+                  class="top-btn primary"
+                  id="btn-download-main"
+                >
+                  Download MP4 ↓
+                </a>
+              </div>
+            </div>
+
+            <p class="video-summary">
+              Dead rocket stages and satellite fragments race through Low Earth Orbit at 17,000 mph.
+              This quick walkthrough uses our live Three.js orbital physics workbench to show why you
+              can’t just hover drones in place or fling junk into the Sun—and demonstrates the top three
+              contactless approaches that actually eliminate debris: superconducting magnetic detumbling
+              with net capture to Point Nemo, Ion Beam Shepherds for mixed metal and carbon-fiber clouds,
+              and pulsed UV laser de-orbiting.
+            </p>
+
+            <div class="companion-links">
+              <a href="./index.html" class="companion-card">
+                <span class="comp-kicker">INTERACTIVE WORKBENCH</span>
+                <span class="comp-title">Try All 6 Physics Scenarios in 3D →</span>
+              </a>
+              <a href="./monographs.html#06-roadmap" class="companion-card">
+                <span class="comp-kicker">CAPSTONE MONOGRAPH 06</span>
+                <span class="comp-title">Drop-Test Rig &amp; Flight ADR Drone Roadmap →</span>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Interactive Timestamped Chapters Rail -->
+        <aside class="chapters-column" aria-label="Video chapters">
+          <div class="chapters-card">
+            <div class="chapters-head">
+              <span class="chapters-label">CHAPTERS</span>
+              <span class="chapters-time" id="live-time-readout">0:00 / 2:36</span>
+            </div>
+            <div class="chapters-list" id="chapters-list"></div>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module" src="/src/video.ts"></script>
+  </body>
+</html>
