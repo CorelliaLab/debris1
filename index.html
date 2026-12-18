@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ORBITAL SWARM // LEO Magnetic Debris Capture Sandbox</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='8' fill='%230ea5e9'/%3E%3Cellipse cx='16' cy='16' rx='14' ry='5.5' fill='none' stroke='%23e2e8f0' stroke-width='1.8' transform='rotate(-22 16 16)'/%3E%3Ccircle cx='27' cy='12' r='2.5' fill='%23ef4444'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="description"
+      content="Interactive Three.js orbital mechanics sandbox simulating an MKV-inspired magnetic-repulsor drone swarm for LEO debris collimation, net capture, atmospheric de-orbiting, and solar ejection."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="sim-canvas" aria-label="3D Low Earth Orbit Debris Capture Simulation"></canvas>
+
+      <!-- Top Left Mission Header & Live Telemetry Strip -->
+      <header class="hud-header" id="hud-header">
+        <div class="brand-block">
+          <div class="brand-kicker">ORBITAL EXPERIMENT // 01</div>
+          <h1 class="brand-title">LEO Mag-Swarm Sandbox</h1>
+        </div>
+        <div class="telemetry-strip" id="telemetry-strip" aria-live="polite">
+          <div class="telem-cell">
+            <span class="telem-label">ACTIVE DEBRIS</span>
+            <span class="telem-val" id="tel-active">1 / 1</span>
+          </div>
+          <div class="telem-cell">
+            <span class="telem-label">MEAN SPEED</span>
+            <span class="telem-val" id="tel-speed">7.53 km/s</span>
+          </div>
+          <div class="telem-cell">
+            <span class="telem-label">STREAM SPREAD</span>
+            <span class="telem-val" id="tel-spread">0.0 km</span>
+          </div>
+          <div class="telem-cell">
+            <span class="telem-label">RING PASSES</span>
+            <span class="telem-val" id="tel-passes">0</span>
+          </div>
+          <div class="telem-cell">
+            <span class="telem-label">SWARM Δv</span>
+            <span class="telem-val" id="tel-swarm-dv">0 m/s</span>
+          </div>
+          <div class="telem-cell telem-cell-highlight" id="tel-savings-wrap">
+            <span class="telem-label">NODE ENERGY SAVED</span>
+            <span class="telem-val" id="tel-savings">—</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Top-Center Contextual Mission Banner / Safety Alert -->
+      <div class="status-banner" id="status-banner" role="status" aria-live="polite">
+        <span class="status-dot" id="status-dot"></span>
+        <span class="status-text" id="status-text">Tracking orbital debris — swarm standing by</span>
+      </div>
+
+      <!-- Left Quick Scenario & Disposal Mode Rail -->
+      <aside class="hud-left" id="hud-left">
+        <section class="panel-card">
+          <div class="panel-heading">Scenarios</div>
+          <div class="scenario-list" id="scenario-list"></div>
+        </section>
+
+        <section class="panel-card">
+          <div class="panel-heading">Disposal Strategy</div>
+          <div class="mode-grid" id="disposal-mode-grid">
+            <button type="button" class="mode-btn" id="mode-net" data-mode="net">
+              <span class="mode-title">Net Capture</span>
+              <span class="mode-sub">Collimates &amp; brakes to safe v</span>
+            </button>
+            <button type="button" class="mode-btn" id="mode-atmosphere" data-mode="atmosphere">
+              <span class="mode-title">Atmo Burn-Up</span>
+              <span class="mode-sub">Retrograde perigee collapse</span>
+            </button>
+            <button type="button" class="mode-btn" id="mode-solar" data-mode="solar">
+              <span class="mode-title">Solar Ejection</span>
+              <span class="mode-sub">Prograde hyperbolic escape</span>
+            </button>
+          </div>
+
+          <!-- Strategy-specific dynamic status widget -->
+          <div class="strategy-meter" id="strategy-meter"></div>
+        </section>
+
+        <section class="panel-card" id="outcome-card">
+          <div class="panel-heading">Disposition Tally</div>
+          <div class="tally-row">
+            <div class="tally-item">
+              <span class="tally-dot dot-orbit"></span>
+              <span>In Orbit</span>
+              <strong id="tally-orbit">1</strong>
+            </div>
+            <div class="tally-item">
+              <span class="tally-dot dot-captured"></span>
+              <span>Net Caught</span>
+              <strong id="tally-captured">0</strong>
+            </div>
+            <div class="tally-item">
+              <span class="tally-dot dot-burned"></span>
+              <span>Burned Up</span>
+              <strong id="tally-burned">0</strong>
+            </div>
+            <div class="tally-item">
+              <span class="tally-dot dot-impact"></span>
+              <span>Ground Risk</span>
+              <strong id="tally-impact">0</strong>
+            </div>
+            <div class="tally-item">
+              <span class="tally-dot dot-solar"></span>
+              <span>Solar Esc.</span>
+              <strong id="tally-solar">0</strong>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Right Collapsible Parametric Inspector -->
+      <aside class="hud-right" id="hud-right">
+        <div class="drawer-header">
+          <div class="tab-bar" role="tablist">
+            <button type="button" class="tab-btn active" id="tab-swarm" data-tab="swarm" role="tab" aria-selected="true">Swarm</button>
+            <button type="button" class="tab-btn" id="tab-debris" data-tab="debris" role="tab" aria-selected="false">Debris &amp; Orbits</button>
+            <button type="button" class="tab-btn" id="tab-view" data-tab="view" role="tab" aria-selected="false">Visuals</button>
+          </div>
+          <button type="button" class="icon-btn" id="btn-toggle-drawer" title="Collapse parameters" aria-label="Collapse parameters">
+            <span id="drawer-chevron">›</span>
+          </button>
+        </div>
+
+        <div class="drawer-body" id="drawer-body">
+          <div class="tab-panel active" id="panel-swarm"></div>
+          <div class="tab-panel" id="panel-debris"></div>
+          <div class="tab-panel" id="panel-view"></div>
+        </div>
+      </aside>
+
+      <!-- Bottom Playback & Camera Dock -->
+      <footer class="hud-bottom" id="hud-bottom">
+        <div class="dock-group">
+          <button type="button" class="dock-btn primary" id="btn-play-pause">Pause</button>
+          <button type="button" class="dock-btn" id="btn-reset">Reset</button>
+          <button type="button" class="dock-btn accent" id="btn-swarm-engage">Swarm: ON</button>
+          <button type="button" class="dock-btn" id="btn-manual-pulse" title="Fire an immediate magnetic test pulse from the drone ring">Test Pulse</button>
+        </div>
+
+        <div class="dock-divider"></div>
+
+        <div class="dock-group speed-group">
+          <span class="dock-label">TIME</span>
+          <div class="segmented" id="speed-segmented">
+            <button type="button" class="seg-btn" data-speed="0.25">0.25×</button>
+            <button type="button" class="seg-btn active" data-speed="1">1×</button>
+            <button type="button" class="seg-btn" data-speed="2.5">2.5×</button>
+            <button type="button" class="seg-btn" data-speed="5">5×</button>
+          </div>
+        </div>
+
+        <div class="dock-divider"></div>
+
+        <div class="dock-group camera-group">
+          <span class="dock-label">CAM</span>
+          <div class="segmented" id="camera-segmented">
+            <button type="button" class="seg-btn active" data-cam="global">Global</button>
+            <button type="button" class="seg-btn" data-cam="ring">Drone Ring</button>
+            <button type="button" class="seg-btn" data-cam="chase">Debris Chase</button>
+            <button type="button" class="seg-btn" data-cam="node">Node</button>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
