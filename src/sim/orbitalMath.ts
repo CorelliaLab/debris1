@@ -1,8 +1,20 @@
 import * as THREE from 'three';
-import { MU_SIM, SUN_DIRECTION, altKmToSimRadius } from './constants';
-import type { IntersectionNode, TrajectoryConfig } from './types';
+import {
+  J2_EARTH,
+  KM_S_PER_SIM_VEL,
+  MU_SIM,
+  R_PLANET,
+  SPOUA_LAT_DEG,
+  SPOUA_LON_DEG,
+  SPOUA_RADIUS_DEG,
+  SUN_DIRECTION,
+  altKmToSimRadius,
+  simRadiusToAltKm,
+} from './constants';
+import type { IntersectionNode, J2Mode, TrajectoryConfig } from './types';
 
 const DEG2RAD = Math.PI / 180;
+const RAD2DEG = 180 / Math.PI;
 
 /**
  * Convert classical Keplerian elements into Three.js Y-up Cartesian state (position, velocity).
@@ -25,7 +37,6 @@ export function keplerToCartesian(
   const p = a * (1 - e * e);
   const r = p / (1 + e * Math.cos(nu));
 
-  // Perifocal coordinates
   const xP = r * Math.cos(nu);
   const yP = r * Math.sin(nu);
 
@@ -33,7 +44,6 @@ export function keplerToCartesian(
   const vxP = -vFac * Math.sin(nu);
   const vyP = vFac * (e + Math.cos(nu));
 
-  // Standard ECI rotation matrix components (Z_eci = north pole)
   const cO = Math.cos(raan);
   const sO = Math.sin(raan);
   const cw = Math.cos(argP);
@@ -57,11 +67,107 @@ export function keplerToCartesian(
   const vyEci = P2 * vxP + Q2 * vyP;
   const vzEci = P3 * vxP + Q3 * vyP;
 
-  // Map ECI (X, Y, Z_north) -> Three.js Y-up (X, Z_north, -Y)
   return {
     position: new THREE.Vector3(xEci, zEci, -yEci),
     velocity: new THREE.Vector3(vxEci, vzEci, -vyEci),
   };
+}
+
+/**
+ * Compute Earth J2 oblateness perturbation acceleration in Three.js Y-up coordinates (North Pole = +Y).
+ */
+export function addJ2Acceleration(pos: THREE.Vector3, j2Mode: J2Mode, out: THREE.Vector3): void {
+  if (j2Mode === 'off') return;
+  const scale = j2Mode === 'accelerated' ? 32.0 : 1.0;
+  const r2 = pos.lengthSq();
+  const r = Math.sqrt(Math.max(0.01, r2));
+  const r5 = r2 * r2 * r;
+  const c = (-1.5 * J2_EARTH * scale * MU_SIM * R_PLANET * R_PLANET) / r5;
+  const yFactor = (5 * pos.y * pos.y) / r2;
+
+  out.x += c * pos.x * (1 - yFactor);
+  out.y += c * pos.y * (3 - yFactor);
+  out.z += c * pos.z * (1 - yFactor);
+}
+
+/**
+ * Compute real-world apogee altitude (km), perigee altitude (km), eccentricity, and C3 (km^2/s^2)
+ * directly from instantaneous Cartesian state (r, v).
+ */
+export function computeOrbitalMetrics(
+  pos: THREE.Vector3,
+  vel: THREE.Vector3,
+  mu: number = MU_SIM
+): { apogeeKm: number; perigeeKm: number; eccentricity: number; c3Km2S2: number; specificEnergySim: number } {
+  const r = Math.max(0.1, pos.length());
+  const v2 = vel.lengthSq();
+  const eps = 0.5 * v2 - mu / r;
+  const h = new THREE.Vector3().crossVectors(pos, vel);
+  const hMag = h.length();
+
+  const rDotV = pos.dot(vel);
+  const eVec = pos
+    .clone()
+    .multiplyScalar(v2 - mu / r)
+    .addScaledVector(vel, -rDotV)
+    .divideScalar(mu);
+  const e = eVec.length();
+  const p = (hMag * hMag) / mu;
+
+  const rp = p / (1 + e);
+  const perigeeKm = simRadiusToAltKm(rp);
+
+  let apogeeKm: number;
+  if (e < 0.99 && eps < -1e-4) {
+    const a = -mu / (2 * eps);
+    const ra = a * (1 + e);
+    apogeeKm = simRadiusToAltKm(ra);
+  } else {
+    apogeeKm = 9999; // Hyperbolic / unbound escape
+  }
+
+  // Characteristic energy C3 = 2 * eps_real (in km^2/s^2)
+  const c3Km2S2 = 2 * eps * KM_S_PER_SIM_VEL * KM_S_PER_SIM_VEL;
+
+  return { apogeeKm, perigeeKm, eccentricity: e, c3Km2S2, specificEnergySim: eps };
+}
+
+/**
+ * Convert a 3D world position on Earth into Earth-fixed latitude/longitude (deg) and check
+ * whether it lies inside the South Pacific Ocean Uninhabited Area (SPOUA / Point Nemo).
+ */
+export function isPointInSpoua(worldPos: THREE.Vector3, earthRotationRad: number): boolean {
+  const p = worldPos.clone().normalize();
+  // Undo Earth's Y-axis rotation to recover body-fixed coordinates
+  const cosR = Math.cos(-earthRotationRad);
+  const sinR = Math.sin(-earthRotationRad);
+  const bx = p.x * cosR + p.z * sinR;
+  const by = p.y;
+  const bz = -p.x * sinR + p.z * cosR;
+
+  const latDeg = Math.asin(THREE.MathUtils.clamp(by, -1, 1)) * RAD2DEG;
+  const lonDeg = Math.atan2(-bz, bx) * RAD2DEG;
+
+  const dLat = (latDeg - SPOUA_LAT_DEG) * DEG2RAD;
+  const dLon = (lonDeg - SPOUA_LON_DEG) * DEG2RAD;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(latDeg * DEG2RAD) * Math.cos(SPOUA_LAT_DEG * DEG2RAD) * Math.sin(dLon / 2) ** 2;
+  const angDistDeg = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a))) * RAD2DEG;
+  return angDistDeg <= SPOUA_RADIUS_DEG;
+}
+
+/**
+ * Return the local unit direction vector of Point Nemo (SPOUA) in Earth's body-fixed mesh frame.
+ */
+export function getSpouaBodyUnitVector(): THREE.Vector3 {
+  const lat = SPOUA_LAT_DEG * DEG2RAD;
+  const lon = SPOUA_LON_DEG * DEG2RAD;
+  return new THREE.Vector3(
+    Math.cos(lat) * Math.cos(lon),
+    Math.sin(lat),
+    -Math.cos(lat) * Math.sin(lon)
+  ).normalize();
 }
 
 export function getTrajectoryStateAtAnomaly(
@@ -79,17 +185,11 @@ export function getTrajectoryStateAtAnomaly(
   );
 }
 
-/**
- * Compute the unit orbital angular momentum normal (plane normal) for a trajectory in Three.js Y-up coords.
- */
 export function getOrbitPlaneNormal(traj: TrajectoryConfig): THREE.Vector3 {
   const s0 = getTrajectoryStateAtAnomaly(traj, 0);
   return new THREE.Vector3().crossVectors(s0.position, s0.velocity).normalize();
 }
 
-/**
- * Sample points along a trajectory's nominal Keplerian ellipse.
- */
 export function sampleNominalOrbit(traj: TrajectoryConfig, segments = 160): THREE.Vector3[] {
   const pts: THREE.Vector3[] = [];
   for (let i = 0; i <= segments; i++) {
@@ -99,9 +199,6 @@ export function sampleNominalOrbit(traj: TrajectoryConfig, segments = 160): THRE
   return pts;
 }
 
-/**
- * Compute osculating orbit curve (ellipse or escape hyperbola) directly from an arbitrary (r, v) state.
- */
 export function sampleOsculatingOrbit(
   pos: THREE.Vector3,
   vel: THREE.Vector3,
@@ -117,7 +214,6 @@ export function sampleOsculatingOrbit(
     return { points: [], isHyperbolic: false, eccentricity: 0, periapsis: r };
   }
 
-  // Eccentricity vector e = ((v^2 - mu/r)*r - (r.v)*v) / mu
   const rDotV = pos.dot(vel);
   const eVec = pos
     .clone()
@@ -127,14 +223,8 @@ export function sampleOsculatingOrbit(
   const e = eVec.length();
   const p = (hMag * hMag) / mu;
 
-  // Orthonormal perifocal basis in 3D
   const wHat = h.clone().divideScalar(hMag);
-  let pHat: THREE.Vector3;
-  if (e > 1e-4) {
-    pHat = eVec.clone().divideScalar(e);
-  } else {
-    pHat = pos.clone().normalize();
-  }
+  const pHat = e > 1e-4 ? eVec.clone().divideScalar(e) : pos.clone().normalize();
   const qHat = new THREE.Vector3().crossVectors(wHat, pHat).normalize();
 
   const periapsis = p / (1 + e);
@@ -145,16 +235,16 @@ export function sampleOsculatingOrbit(
       const nu = (i / segments) * Math.PI * 2;
       const rad = p / (1 + e * Math.cos(nu));
       if (rad > 0 && rad < 140) {
-        const pt = pHat
-          .clone()
-          .multiplyScalar(rad * Math.cos(nu))
-          .addScaledVector(qHat, rad * Math.sin(nu));
-        points.push(pt);
+        points.push(
+          pHat
+            .clone()
+            .multiplyScalar(rad * Math.cos(nu))
+            .addScaledVector(qHat, rad * Math.sin(nu))
+        );
       }
     }
     return { points, isHyperbolic: false, eccentricity: e, periapsis };
   } else {
-    // Parabolic / hyperbolic escape trajectory — sample forward from current true anomaly out to max radius
     const curX = pos.dot(pHat);
     const curY = pos.dot(qHat);
     const nuNow = Math.atan2(curY, curX);
@@ -168,24 +258,22 @@ export function sampleOsculatingOrbit(
       if (denom <= 0.04) continue;
       const rad = p / denom;
       if (rad > 0 && rad < 65) {
-        const pt = pHat
-          .clone()
-          .multiplyScalar(rad * Math.cos(nu))
-          .addScaledVector(qHat, rad * Math.sin(nu));
-        points.push(pt);
+        points.push(
+          pHat
+            .clone()
+            .multiplyScalar(rad * Math.cos(nu))
+            .addScaledVector(qHat, rad * Math.sin(nu))
+        );
       }
     }
     return { points, isHyperbolic: true, eccentricity: e, periapsis };
   }
 }
 
-/**
- * Evaluate a trajectory's orbital radius & tangent velocity along a given unit direction lying in its plane.
- */
 function evaluateOrbitAlongDirection(
   traj: TrajectoryConfig,
   unitDir: THREE.Vector3
-): { position: THREE.Vector3; velocity: THREE.Vector3; radius: number; anomalyDeg: number } {
+): { position: THREE.Vector3; velocity: THREE.Vector3; radius: number } {
   const s0 = getTrajectoryStateAtAnomaly(traj, 0);
   const s90 = getTrajectoryStateAtAnomaly(traj, 90);
   const pHat = s0.position.clone().normalize();
@@ -194,26 +282,19 @@ function evaluateOrbitAlongDirection(
   const cosNu = unitDir.dot(pHat);
   const sinNu = unitDir.dot(qHat);
   const nuRad = Math.atan2(sinNu, cosNu);
-  const anomalyDeg = ((nuRad * 180) / Math.PI + 360) % 360;
+  const anomalyDeg = ((nuRad * RAD2DEG) + 360) % 360;
 
   const state = getTrajectoryStateAtAnomaly(traj, anomalyDeg);
   return {
     position: state.position,
     velocity: state.velocity,
     radius: state.position.length(),
-    anomalyDeg,
   };
 }
 
-/**
- * Analytically finds 3D intersection nodes between pairs of orbital trajectories.
- * Two inclined orbits through Earth's center always share a line of nodes; if their
- * radii at either node are within `toleranceSim`, the drone swarm can park at that node
- * and simply pivot its attitude as debris from each trajectory passes through.
- */
 export function findOrbitalIntersections(
   trajectories: TrajectoryConfig[],
-  toleranceSim = 0.72
+  toleranceSim = 0.78
 ): IntersectionNode[] {
   if (trajectories.length < 2) return [];
 
@@ -228,14 +309,11 @@ export function findOrbitalIntersections(
 
       const lineDir = new THREE.Vector3().crossVectors(ni, nj);
       if (lineDir.lengthSq() < 1e-5) {
-        // Nearly coplanar orbits: check if radii match around 0 deg / 180 deg
-        const fallbackDir = getTrajectoryStateAtAnomaly(ti, 0).position.normalize();
-        lineDir.copy(fallbackDir);
+        lineDir.copy(getTrajectoryStateAtAnomaly(ti, 0).position.normalize());
       } else {
         lineDir.normalize();
       }
 
-      // Check both +lineDir (ascending crossing) and -lineDir (descending crossing)
       for (const sign of [1, -1]) {
         const dir = lineDir.clone().multiplyScalar(sign);
         const evalI = evaluateOrbitAlongDirection(ti, dir);
@@ -258,15 +336,12 @@ export function findOrbitalIntersections(
     }
   }
 
-  // Merge nodes that sit close together in 3D (e.g., 3 trajectories sharing a triple node)
   const merged: IntersectionNode[] = [];
   for (const node of rawNodes) {
     const existing = merged.find((m) => m.position.distanceTo(node.position) < 0.85);
     if (existing) {
       for (const tid of node.trajectoryIds) {
-        if (!existing.trajectoryIds.includes(tid)) {
-          existing.trajectoryIds.push(tid);
-        }
+        if (!existing.trajectoryIds.includes(tid)) existing.trajectoryIds.push(tid);
         existing.tangents[tid] = node.tangents[tid];
       }
       existing.radialGapSim = Math.max(existing.radialGapSim, node.radialGapSim);
@@ -275,7 +350,6 @@ export function findOrbitalIntersections(
     }
   }
 
-  // Sort by highest trajectory coverage first, then tightest radial match
   merged.sort((a, b) => {
     if (b.trajectoryIds.length !== a.trajectoryIds.length) {
       return b.trajectoryIds.length - a.trajectoryIds.length;
@@ -286,10 +360,6 @@ export function findOrbitalIntersections(
   return merged;
 }
 
-/**
- * Find the optimal orbital true anomaly for prograde magnetic kicks so the resulting
- * hyperbolic departure trajectory points toward the Sun direction beacon.
- */
 export function findOptimalSolarInjectionAnomaly(traj: TrajectoryConfig): number {
   let bestDeg = 0;
   let bestScore = -Infinity;
@@ -298,8 +368,6 @@ export function findOptimalSolarInjectionAnomaly(traj: TrajectoryConfig): number
     const { position, velocity } = getTrajectoryStateAtAnomaly(traj, deg);
     const rHat = position.clone().normalize();
     const vHat = velocity.clone().normalize();
-    // On a barely-hyperbolic escape (e ~ 1.15), the outgoing asymptote points ~58 deg ahead of vHat
-    // (roughly rotated ~32 deg backward from vHat toward -rHat at periapsis).
     const asympApprox = vHat.clone().multiplyScalar(0.84).addScaledVector(rHat, -0.54).normalize();
     const score = asympApprox.dot(SUN_DIRECTION);
     if (score > bestScore) {

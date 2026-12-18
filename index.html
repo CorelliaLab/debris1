@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ORBITAL SWARM // LEO Magnetic Debris Capture Sandbox</title>
+    <title>ORBITAL WORKBENCH V2 // LEO Debris Capture & Disposal Simulator</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -11,7 +11,7 @@
     />
     <meta
       name="description"
-      content="Interactive Three.js orbital mechanics sandbox simulating an MKV-inspired magnetic-repulsor drone swarm for LEO debris collimation, net capture, atmospheric de-orbiting, and solar ejection."
+      content="Version 2 Three.js LEO debris removal workbench with free-falling J2 dynamics, Tsiolkovsky propellant budgets, 6-DOF HTS eddy-current detumbling, Ion Beam Shepherd, UV Laser, Sutton-Graves demise, Point Nemo SPOUA, and NASA SBM fragmentation."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -24,14 +24,19 @@
     <div id="app">
       <canvas id="sim-canvas" aria-label="3D Low Earth Orbit Debris Capture Simulation"></canvas>
 
-      <!-- Top Left Mission Header & Live Telemetry Strip -->
+      <!-- Top Mission Header & Live Flight Telemetry Strip -->
       <header class="hud-header" id="hud-header">
         <div class="brand-group">
           <div class="brand-block">
-            <div class="brand-kicker">ORBITAL EXPERIMENT // 01</div>
+            <div class="brand-kicker">ORBITAL WORKBENCH // V2</div>
             <h1 class="brand-title">LEO Mag-Swarm Sandbox</h1>
           </div>
-          <a href="./monographs.html" class="monograph-nav-link" id="link-monographs" title="Read all 9 LEO debris research monographs & v2 MVP spec">
+          <a
+            href="./monographs.html"
+            class="monograph-nav-link"
+            id="link-monographs"
+            title="Read all 9 LEO debris research monographs & v2 Physics MVP spec"
+          >
             Monographs (9) ↗
           </a>
         </div>
@@ -41,24 +46,24 @@
             <span class="telem-val" id="tel-active">1 / 1</span>
           </div>
           <div class="telem-cell">
-            <span class="telem-label">MEAN SPEED</span>
-            <span class="telem-val" id="tel-speed">7.53 km/s</span>
+            <span class="telem-label">PERIGEE / APO</span>
+            <span class="telem-val" id="tel-alt">637 / 663 km</span>
           </div>
           <div class="telem-cell">
-            <span class="telem-label">STREAM SPREAD</span>
-            <span class="telem-val" id="tel-spread">0.0 km</span>
+            <span class="telem-label">SPIN ω</span>
+            <span class="telem-val" id="tel-spin">14.0 °/s</span>
           </div>
           <div class="telem-cell">
-            <span class="telem-label">RING PASSES</span>
-            <span class="telem-val" id="tel-passes">0</span>
+            <span class="telem-label">PROP TANK</span>
+            <span class="telem-val" id="tel-prop">100%</span>
           </div>
           <div class="telem-cell">
             <span class="telem-label">SWARM Δv</span>
             <span class="telem-val" id="tel-swarm-dv">0 m/s</span>
           </div>
-          <div class="telem-cell telem-cell-highlight" id="tel-savings-wrap">
-            <span class="telem-label">NODE ENERGY SAVED</span>
-            <span class="telem-val" id="tel-savings">—</span>
+          <div class="telem-cell">
+            <span class="telem-label">Al₂O₃ EMIT</span>
+            <span class="telem-val" id="tel-alumina">0.0 kg</span>
           </div>
         </div>
       </header>
@@ -66,30 +71,30 @@
       <!-- Top-Center Contextual Mission Banner / Safety Alert -->
       <div class="status-banner" id="status-banner" role="status" aria-live="polite">
         <span class="status-dot" id="status-dot"></span>
-        <span class="status-text" id="status-text">Tracking orbital debris — swarm standing by</span>
+        <span class="status-text" id="status-text">Co-orbital swarm tracking target</span>
       </div>
 
-      <!-- Left Quick Scenario & Disposal Mode Rail -->
+      <!-- Left Quick Scenario, Disposal Strategy & Compliance Rail -->
       <aside class="hud-left" id="hud-left">
         <section class="panel-card">
-          <div class="panel-heading">Scenarios</div>
+          <div class="panel-heading">v2 Physics Scenarios</div>
           <div class="scenario-list" id="scenario-list"></div>
         </section>
 
         <section class="panel-card">
           <div class="panel-heading">Disposal Strategy</div>
-          <div class="mode-grid" id="disposal-mode-grid">
-            <button type="button" class="mode-btn" id="mode-net" data-mode="net">
-              <span class="mode-title">Net Capture</span>
-              <span class="mode-sub">Collimates &amp; brakes to safe v</span>
+          <div class="mode-grid-3" id="disposal-mode-grid">
+            <button type="button" class="mode-btn-compact" id="mode-net" data-mode="net">
+              <span class="mode-title">Net</span>
+              <span class="mode-sub">Detumble</span>
             </button>
-            <button type="button" class="mode-btn" id="mode-atmosphere" data-mode="atmosphere">
-              <span class="mode-title">Atmo Burn-Up</span>
-              <span class="mode-sub">Retrograde perigee collapse</span>
+            <button type="button" class="mode-btn-compact" id="mode-atmosphere" data-mode="atmosphere">
+              <span class="mode-title">Atmo</span>
+              <span class="mode-sub">SPOUA</span>
             </button>
-            <button type="button" class="mode-btn" id="mode-solar" data-mode="solar">
-              <span class="mode-title">Solar Ejection</span>
-              <span class="mode-sub">Prograde hyperbolic escape</span>
+            <button type="button" class="mode-btn-compact" id="mode-solar" data-mode="solar">
+              <span class="mode-title">Solar</span>
+              <span class="mode-sub">C₃ Lab</span>
             </button>
           </div>
 
@@ -98,36 +103,65 @@
         </section>
 
         <section class="panel-card" id="outcome-card">
-          <div class="panel-heading">Disposition Tally</div>
-          <div class="tally-row">
+          <div class="panel-heading">Compliance &amp; Disposition</div>
+          <div class="compliance-row">
+            <span class="comp-badge pass" id="comp-fuel" title="Swarm propellant remaining > 0%">FUEL OK</span>
+            <span class="comp-badge pass" id="comp-safety" title="NASA-STD-8719.14C expected casualty risk Ec < 1e-4">Ec &lt; 1e-4</span>
+            <span class="comp-badge pass" id="comp-breakup" title="No catastrophic NASA SBM (>40 J/g) breakup">INTACT</span>
+          </div>
+          <div class="tally-grid">
             <div class="tally-item">
               <span class="tally-dot dot-orbit"></span>
-              <span>In Orbit</span>
+              <span>Orbit</span>
               <strong id="tally-orbit">1</strong>
             </div>
             <div class="tally-item">
               <span class="tally-dot dot-captured"></span>
-              <span>Net Caught</span>
+              <span>Caught</span>
               <strong id="tally-captured">0</strong>
             </div>
             <div class="tally-item">
               <span class="tally-dot dot-burned"></span>
-              <span>Burned Up</span>
+              <span>Burned</span>
               <strong id="tally-burned">0</strong>
             </div>
             <div class="tally-item">
+              <span class="tally-dot dot-spoua"></span>
+              <span>SPOUA</span>
+              <strong id="tally-spoua">0</strong>
+            </div>
+            <div class="tally-item">
               <span class="tally-dot dot-impact"></span>
-              <span>Ground Risk</span>
+              <span>Risk</span>
               <strong id="tally-impact">0</strong>
             </div>
             <div class="tally-item">
               <span class="tally-dot dot-solar"></span>
-              <span>Solar Esc.</span>
+              <span>Escaped</span>
               <strong id="tally-solar">0</strong>
             </div>
           </div>
         </section>
       </aside>
+
+      <!-- Collapsible Flight-Dynamics Strip Chart -->
+      <section class="chart-card" id="telemetry-chart-card" aria-label="Live Flight Dynamics Strip Chart">
+        <div class="chart-header">
+          <span class="chart-title">FLIGHT DYNAMICS</span>
+          <button
+            type="button"
+            class="chart-toggle-btn"
+            id="btn-toggle-chart"
+            title="Minimize chart"
+            aria-label="Toggle telemetry chart"
+          >
+            −
+          </button>
+        </div>
+        <div class="chart-body" id="chart-body">
+          <canvas id="telemetry-chart"></canvas>
+        </div>
+      </section>
 
       <!-- Right Collapsible Parametric Inspector -->
       <aside class="hud-right" id="hud-right">
@@ -155,7 +189,7 @@
           <button type="button" class="dock-btn primary" id="btn-play-pause">Pause</button>
           <button type="button" class="dock-btn" id="btn-reset">Reset</button>
           <button type="button" class="dock-btn accent" id="btn-swarm-engage">Swarm: ON</button>
-          <button type="button" class="dock-btn" id="btn-manual-pulse" title="Fire an immediate magnetic test pulse from the drone ring">Test Pulse</button>
+          <button type="button" class="dock-btn" id="btn-manual-pulse" title="Fire an immediate actuator impulse from the drone swarm">Test Pulse</button>
         </div>
 
         <div class="dock-divider"></div>
@@ -175,8 +209,8 @@
         <div class="dock-group camera-group">
           <span class="dock-label">CAM</span>
           <div class="segmented" id="camera-segmented">
-            <button type="button" class="seg-btn active" data-cam="global">Global</button>
-            <button type="button" class="seg-btn" data-cam="ring">Drone Ring</button>
+            <button type="button" class="seg-btn" data-cam="global">Global</button>
+            <button type="button" class="seg-btn active" data-cam="ring">Drone Ring</button>
             <button type="button" class="seg-btn" data-cam="chase">Debris Chase</button>
             <button type="button" class="seg-btn" data-cam="node">Node</button>
           </div>

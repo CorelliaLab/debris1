@@ -1,15 +1,21 @@
 import * as THREE from 'three';
 
 export type DisposalMode = 'net' | 'atmosphere' | 'solar';
-export type SwarmRoutingMode = 'intersection' | 'progressive';
+export type SwarmFlightMode = 'coorbital' | 'j2_drift' | 'hover_nonkeplerian';
+export type ActuatorType = 'hts_eddy' | 'ion_shepherd' | 'uv_laser';
+export type DebrisMaterialId = 'aluminum' | 'titanium' | 'steel' | 'cfrp';
+export type SpacecraftBusId = 'chemical_mkv' | 'electric_espa';
+export type TargetMode = 'stage' | 'single' | 'cloud';
 export type CameraMode = 'global' | 'ring' | 'chase' | 'node';
 export type GlobeStyle = 'earth' | 'blueprint';
+export type J2Mode = 'off' | 'real' | 'accelerated';
 
 export type DebrisState =
   | 'orbiting'
   | 'captured'
   | 'burning'
   | 'burned_up'
+  | 'spoua_splash'
   | 'ground_impact'
   | 'escaped_solar';
 
@@ -17,59 +23,58 @@ export interface TrajectoryConfig {
   id: string;
   label: string;
   color: string;
-  /** Semi-major axis altitude in km (mapped to sim radius) */
   altitudeKm: number;
-  /** Orbital eccentricity [0, 0.42] */
   eccentricity: number;
-  /** Inclination in degrees [0, 88] */
   inclinationDeg: number;
-  /** Right Ascension of Ascending Node (RAAN) in degrees [0, 360] */
   raanDeg: number;
-  /** Argument of periapsis in degrees [0, 360] */
   argPeriapsisDeg: number;
-  /** Starting true anomaly in degrees [0, 360] */
   initialAnomalyDeg: number;
-  /** Single piece vs debris cloud */
-  mode: 'single' | 'cloud';
-  /** Number of pieces when in cloud mode (1..120) */
+  /** 'stage' = intact tumbling upper stage (6-DOF Ariane-4 H10), 'single' = single fragment, 'cloud' = multi-material cloud */
+  mode: TargetMode;
   particleCount: number;
-  /** Initial 3D cloud dispersion radius in sim units (0.1..1.8) */
   cloudSpread: number;
-  /** Typical metallic fragment diameter in cm (4..65) — drives burn-up safety */
+  /** Typical fragment diameter in cm (4..180) */
   debrisDiameterCm: number;
-  /** Percentage of particles that are magnetic / eddy-current responsive (0..100) */
-  magneticPercent: number;
+  /** Primary material (in cloud mode can also mix materials via dielectricPercent) */
+  material: DebrisMaterialId;
+  /** Percentage of non-conductive CFRP dielectric fragments in cloud mode (0..100) */
+  dielectricPercent: number;
+  /** Initial rigid-body tumble speed in deg/s (especially visible on 'stage' targets) */
+  initialSpinDegS: number;
 }
 
 export interface DebrisParticle {
   id: number;
   trajectoryId: string;
+  isStage: boolean;
+  isSecondaryFragment: boolean;
+  material: DebrisMaterialId;
   position: THREE.Vector3;
   velocity: THREE.Vector3;
-  /** Local reference spin vector */
-  spinAxis: THREE.Vector3;
-  spinAngle: number;
-  spinSpeed: number;
-  /** Fragment diameter in cm */
+  /** 6-DOF rigid-body orientation quaternion & angular velocity (rad/s in world/body frame) */
+  quaternion: THREE.Quaternion;
+  omega: THREE.Vector3;
+  /** Principal moments of inertia (kg*m^2) for Euler dynamics */
+  inertia: THREE.Vector3;
+  /** Mass in kg (derived from material density & geometry; ablates during re-entry) */
+  initialMassKg: number;
+  massKg: number;
+  /** Characteristic diameter in cm */
   diameterCm: number;
   /** Visual scale factor */
   scale: number;
-  /** Whether magnetic repulsor forces act on this piece */
-  isMagnetic: boolean;
   state: DebrisState;
-  /** Heat level [0, 1] during atmospheric entry */
+  /** Surface temperature in Kelvin during atmospheric re-entry (300 K baseline) */
+  tempK: number;
+  /** Normalized heat glow [0, 1] */
   heat: number;
-  /** Recent magnetic pulse highlight [0, 1] */
+  /** Recent actuator interaction highlight [0, 1] */
   pulseGlow: number;
-  /** Cumulative passes through the drone ring */
+  /** Cumulative passes or active engagement pulses */
   passes: number;
-  /** Last simulation time this particle received a ring gate pass */
   lastPassTime: number;
-  /** In Net Capture mode: cumulative braking progress [0, 1] representing matched rendezvous */
-  brakingProgress: number;
   /** Offset inside capture net once captured */
   capturedOffset: THREE.Vector3;
-  /** Trail history for single debris or burning/escaping streaks */
   trail: THREE.Vector3[];
   trailTimer: number;
 }
@@ -83,20 +88,31 @@ export interface IntersectionNode {
 
 export interface SwarmConfig {
   enabled: boolean;
+  flightMode: SwarmFlightMode;
+  actuator: ActuatorType;
+  bus: SpacecraftBusId;
   disposalMode: DisposalMode;
-  routingMode: SwarmRoutingMode;
-  /** Number of MKV-L drones forming the magnetic ring (4..12) */
+  j2Mode: J2Mode;
+  /** True SI scaling vs interactive time-compressed acceleration for real-time visualization */
+  timeCompressedPhysics: boolean;
+  /** Number of drones in ring (3..10; 3-6 for ReBCO HTS cage, 1-6 for IBS/Laser) */
   droneCount: number;
-  /** Radius of the drone ring aperture in sim units (0.7..2.4) */
+  /** Visual ring aperture radius in scene units (0.7..2.2) */
   ringRadius: number;
-  /** Radial inward collimation pulse strength (0.2..2.5) */
-  collimationForce: number;
-  /** Axial pulse strength per pass (0.1..1.8) */
-  axialForce: number;
-  /** Station angular position along primary orbit (degrees) when no shared node is used */
-  stationAnomalyDeg: number;
-  /** Auto-deploy net once stream is collimated and braked to safe velocity */
+  /** Physical standoff distance in meters (1.5..25 m) used for exact r^-6 / r^-7 EM scaling! */
+  standoffMeters: number;
+  /** HTS dipole moment exponent: 10^4, 10^5, or 10^6 A*m^2 */
+  coilMomentAm2: number;
+  /** Antisymmetric dipole phasing cancels net geomagnetic disturbance torque */
+  antisymmetricCoils: boolean;
+  /** Actuator throttle / pulse authority multiplier (0.2..2.0) */
+  actuatorPower: number;
+  /** Target controlled Point Nemo (SPOUA) ocean corridor for atmospheric de-orbit */
+  targetSpoua: boolean;
+  /** Auto-deploy net when co-orbital v_rel <= 5 m/s and target tumble <= 2 deg/s */
   autoDeployNet: boolean;
+  /** Station orbit anomaly for Hover mode */
+  stationAnomalyDeg: number;
 }
 
 export interface VisualConfig {
@@ -104,82 +120,111 @@ export interface VisualConfig {
   showOrbitLines: boolean;
   showMagneticField: boolean;
   showAtmosphereShell: boolean;
+  showSpouaZone: boolean;
   showTrails: boolean;
   globeStyle: GlobeStyle;
 }
 
+export interface TelemetrySample {
+  t: number;
+  apogeeKm: number;
+  perigeeKm: number;
+  spinDegS: number;
+  propPct: number;
+}
+
 export interface SwarmRuntimeState {
-  /** Current 3D center of the drone ring */
   position: THREE.Vector3;
-  /** Desired target 3D center (when translating between orbits) */
+  velocity: THREE.Vector3;
   targetPosition: THREE.Vector3;
-  /** Current unit normal of the drone ring (aligned with debris stream direction) */
   normal: THREE.Vector3;
-  /** Desired unit normal (for smooth attitude pivoting at intersection nodes) */
   targetNormal: THREE.Vector3;
-  /** Active trajectory currently targeted by the ring */
   activeTrajectoryId: string | null;
-  /** Active shared intersection node if detected & used */
   activeIntersection: IntersectionNode | null;
-  /** All detected intersections across active trajectories */
   allIntersections: IntersectionNode[];
-  /** Magnetic repulsor pulse intensity [0, 1] for visual glow rings */
-  pulseIntensity: number;
-  /** Pulse flavor: 'collimating' | 'braking' | 'prograde' */
-  pulseType: 'collimating' | 'braking' | 'prograde';
-  /** Attitude pivot activity [0, 1] — drives MKV-L micro-RCS thruster flashes */
-  rcsActivity: number;
-  /** Divert translation activity [0, 1] — drives heavy divert thruster plumes */
-  divertActivity: number;
-  /** Cumulative Δv spent by the swarm (m/s) */
+
+  // Tsiolkovsky propulsion state
+  dryMassKg: number;
+  initialPropMassKg: number;
+  propMassKg: number;
+  fuelExhausted: boolean;
   swarmDeltaVMs: number;
-  /** Hypothetical Δv if the swarm had to transit between orbits instead of pivoting */
-  baselineTransitDeltaVMs: number;
-  /** Number of attitude reconfigurations completed at intersection */
-  attitudeReconfigs: number;
-  /** Number of orbital transit relocations performed */
-  transitRelocations: number;
-  /** Capture net state */
-  netState: 'stowed' | 'deployed' | 'catching' | 'breached';
-  /** Capture net visual open amount [0, 1] */
+  gravityLossDeltaVMs: number;
+  j2DriftSavingsPct: number | null;
+  j2DriftPhase: 'idle' | 'lowering' | 'drifting' | 'raising' | 'aligned';
+
+  // Live actuator visual & physical telemetry
+  pulseIntensity: number;
+  pulseType: 'detumble' | 'braking' | 'prograde' | 'ibs' | 'laser';
+  laserTargetPos: THREE.Vector3 | null;
+  laserBeamAlpha: number;
+  rcsActivity: number;
+  divertActivity: number;
+  geomagneticTorqueNm: number;
+  peakEddyTorqueNm: number;
+  peakEddyForceN: number;
+  recoilDeltaVMs: number;
+
+  // Capture net & post-capture de-orbit tug
+  netState: 'stowed' | 'deployed' | 'catching' | 'breached' | 'towing';
   netOpenFactor: number;
-  /** Timer for breach feedback animation */
   netBreachTimer: number;
-  /** 3D position of the capture net station just downstream of the ring */
   netPosition: THREE.Vector3;
-  /** Current phase label for HUD */
   phaseLabel: string;
+
+  // Catastrophic NASA SBM breakup event flash
+  breakupFlashTimer: number;
+  breakupEvents: number;
+  secondaryFragmentsSpawned: number;
+
+  // Earth rotation angle (rad) so SPOUA corridor rotates accurately
+  earthRotationRad: number;
 }
 
 export interface SimTelemetry {
   simTime: number;
   totalDebris: number;
   orbitingCount: number;
-  magneticOrbitingCount: number;
   capturedCount: number;
   burnedUpCount: number;
+  spouaSplashCount: number;
   groundImpactCount: number;
   escapedSolarCount: number;
   meanSpeedKmS: number;
   meanAltKm: number;
-  streamSpreadKm: number;
-  collimationPct: number;
-  totalPasses: number;
-  /** Estimated relative impact velocity on net in m/s */
-  netRelativeSpeedMs: number;
-  /** True if safe to deploy net without shredding */
+  apogeeKm: number;
+  perigeeKm: number;
+  /** Target angular velocity magnitude (deg/s) for 6-DOF detumbling */
+  leadSpinDegS: number;
+  /** True relative closing speed between net/swarm and target (m/s) */
+  relativeSpeedMs: number;
   netSafeToCatch: boolean;
-  /** Average debris diameter among orbiting particles */
-  meanDiameterCm: number;
-  /** True if atmospheric burn-up poses ground casualty risk */
-  burnupCasualtyRisk: boolean;
-  /** Maximum specific orbital energy ratio toward escape [0, 1+] */
+  /** NASA-STD-8719.14C projected casualty area (m^2) & expected casualty risk Ec */
+  casualtyAreaM2: number;
+  expectedCasualtyRisk: number;
+  /** Stratospheric Al2O3 alumina nanoparticles emitted (kg, Ferreira et al. 2024) */
+  aluminaEmittedKg: number;
+  /** Deep space disposal metrics */
+  c3Km2S2: number;
+  disposalEnergyGJ: number;
+  solarTierLabel: string;
   solarEscapeProgressPct: number;
-  /** Swarm Δv spent (m/s) */
+  /** Swarm Tsiolkovsky & EM metrics */
+  propRemainingPct: number;
+  propMassKg: number;
   swarmDeltaVMs: number;
-  /** Percent fuel saved via intersection node pivoting */
-  nodeEnergySavedPct: number | null;
-  /** Contextual alert status */
+  gravityLossDeltaVMs: number;
+  geomagneticTorqueNm: number;
+  peakEddyTorqueNm: number;
+  peakEddyForceN: number;
+  fuelExhausted: boolean;
+  breakupEvents: number;
+  j2DriftSavingsPct: number | null;
+  /** Compliance scorecard flags */
+  complianceFuel: boolean;
+  complianceGroundSafety: boolean;
+  complianceNoBreakup: boolean;
+  /** Contextual status banner */
   statusLevel: 'idle' | 'active' | 'success' | 'warning' | 'danger';
   statusMessage: string;
 }
@@ -189,7 +234,6 @@ export interface ScenarioPreset {
   name: string;
   shortDesc: string;
   cameraMode: CameraMode;
-  globeStyle?: GlobeStyle;
   swarm: Partial<SwarmConfig>;
   trajectories: TrajectoryConfig[];
 }

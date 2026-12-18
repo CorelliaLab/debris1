@@ -197,10 +197,11 @@ export class SceneManager {
     ringNormal: THREE.Vector3,
     debrisPos: THREE.Vector3 | null,
     nodePos: THREE.Vector3 | null,
-    disposalMode?: DisposalMode
+    disposalMode?: DisposalMode,
+    instant = false
   ): void {
     this.cameraMode = mode;
-    this.transitionAlpha = 0;
+    this.transitionAlpha = instant ? 1 : 0;
 
     if (mode === 'global') {
       this.desiredTarget.set(0, 0, 0);
@@ -212,12 +213,14 @@ export class SceneManager {
     } else if (mode === 'ring') {
       this.desiredTarget.copy(ringPos);
       const radialOut = ringPos.clone().normalize();
-      const side = new THREE.Vector3().crossVectors(radialOut, ringNormal).normalize();
+      const side = new THREE.Vector3().crossVectors(radialOut, ringNormal);
+      if (side.lengthSq() < 1e-4) side.set(0, 1, 0);
+      side.normalize();
       this.transitionTargetPos
         .copy(ringPos)
-        .addScaledVector(radialOut, 3.6)
-        .addScaledVector(side, 2.8)
-        .addScaledVector(ringNormal, -2.5);
+        .addScaledVector(radialOut, 3.3)
+        .addScaledVector(side, 2.7)
+        .addScaledVector(ringNormal, -2.8);
     } else if (mode === 'chase' && debrisPos) {
       this.desiredTarget.copy(debrisPos);
       const out = debrisPos.clone().normalize();
@@ -234,6 +237,11 @@ export class SceneManager {
         .addScaledVector(out, 5.2)
         .add(new THREE.Vector3(0, 2.6, 3.4));
     }
+
+    if (instant) {
+      this.camera.position.copy(this.transitionTargetPos);
+      this.controls.target.copy(this.desiredTarget);
+    }
     this.lastFocusTarget.copy(this.desiredTarget);
   }
 
@@ -243,6 +251,8 @@ export class SceneManager {
     debrisPos: THREE.Vector3 | null,
     nodePos: THREE.Vector3 | null
   ): void {
+    const prevDesired = this.desiredTarget.clone();
+
     if (this.cameraMode === 'global') {
       this.desiredTarget.set(0, 0, 0);
     } else if (this.cameraMode === 'ring') {
@@ -253,20 +263,26 @@ export class SceneManager {
       this.desiredTarget.copy(nodePos ?? ringPos);
     }
 
-    // Smooth camera preset fly-to on mode switch
+    const targetMotion = this.desiredTarget.clone().sub(prevDesired);
+
+    // Smooth camera preset fly-to on mode switch (while co-moving with orbiting targets)
     if (this.transitionAlpha < 1) {
-      this.transitionAlpha = Math.min(1, this.transitionAlpha + dt * 2.2);
+      if (this.cameraMode !== 'global') {
+        this.transitionTargetPos.add(targetMotion);
+        this.camera.position.add(targetMotion);
+        this.controls.target.add(targetMotion);
+      }
+      this.transitionAlpha = Math.min(1, this.transitionAlpha + dt * 2.4);
       const k = 1 - Math.pow(1 - this.transitionAlpha, 3);
-      this.camera.position.lerp(this.transitionTargetPos, k * 0.18 + 0.04);
-      this.controls.target.lerp(this.desiredTarget, k * 0.22 + 0.05);
+      this.camera.position.lerp(this.transitionTargetPos, k * 0.2 + 0.05);
+      this.controls.target.lerp(this.desiredTarget, k * 0.24 + 0.06);
       this.lastFocusTarget.copy(this.controls.target);
     } else if (this.cameraMode !== 'global') {
-      // Maintain user's manual OrbitControls offset while gently tracking moving focus
+      // Maintain user's manual OrbitControls offset while staying locked to co-orbital velocity
       const delta = this.desiredTarget.clone().sub(this.lastFocusTarget);
-      const smoothDelta = delta.multiplyScalar(Math.min(1, dt * 6));
-      this.controls.target.add(smoothDelta);
-      this.camera.position.add(smoothDelta);
-      this.lastFocusTarget.add(smoothDelta);
+      this.controls.target.add(delta);
+      this.camera.position.add(delta);
+      this.lastFocusTarget.copy(this.desiredTarget);
     }
 
     this.controls.update();
