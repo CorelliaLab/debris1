@@ -29,6 +29,12 @@ An evidenced, first-principles technical monograph series examining the Low Eart
 4. **Passive Astrodynamic Chaos & $J_2$–SRP Resonant "Orbital Deorbit Highways" (EU ReDSHIFT):** Riding natural precession resonances near $i \approx 40^\circ$ and $80^\circ$ with modulated solar sails to clear dead spacecraft up to **3,000 km** with $\Delta v \le 100\text{ m/s}$ (instead of 622 m/s).
 5. **Zero-Alumina Wooden Spacecraft (*LignoSat* / *LignoSat-2*) & External Plasma-Breathing MHD Propulsion:** Solving stratospheric $\text{Al}_2\text{O}_3$ pollution at the material source (116-day ISS flight validation) and Georgia Tech's 2025 external Lorentz-force hull patch.
 
+### 4. [Monograph IV: Who Is Actually Cleaning Up Low Earth Orbit? — Global Industry Landscape, Sovereign Programs, Capital Flows, Post-Mortems, and Strategic Entry Wedges](./04_existing_leo_debris_cleanup_landscape.md)
+*Document ID: `MONOGRAPH-04`*
+- **Reality Check vs. Asteroid Mining:** Empirical scorecard showing why LEO debris cleanup, EOL, and SDA/STM already have **5$\times$–10$\times$ more funded companies (50+)**, **>USD 600M in active sovereign contracts**, and real commercial revenue compared to asteroid mining (whose own pioneer *TransAstra* pivoted into ISS-tested debris Capture Bags).
+- **Five-Layer Global Directory (Late 2026):** Complete verified status of ADR primes (*Astroscale* TSE `186A`, *ClearSpace* UKSA GBP 75.6M + ESA EUR 102M wins, *Starfish Space* USD 112M Series B & *Otter* flight lessons, *D-Orbit RISE*, *Turion*, *KMI*, *Infinite Orbits*, *Space Machines MAITRI*, *Cosmoserve Base 1*), contactless laser/bag innovators (*Orbital Lasers*, *EX-Fusion + EOS*, *TransAstra*), bolt-on EOL kits (*PERSEI*, *HPS ADEO*, *Terminator Tape*), profitable SDA/STM (*LeoLabs*, *Vyoma Flamingo-1*, *HEO*, *iSEE*, *Neuraspace*), and orbital recyclers (*DEXTER*, *Magdrive*, *CisLunar*).
+- **Sovereign Programs, 2026 Regulatory Whiplash & Cautionary Post-Mortems:** *Shenzhou-20* debris strike (Nov 2025–Jan 2026), WEF USD 25.8B–42.3B 10-year debris cost report, *Dark* France shutdown (Oct 2025), FAA upper-stage rule withdrawal (Jan 2026), FCC Part 100 design-certification shift (July 2026), and **five uncrowded strategic entry wedges** for an agent-era newcomer.
+
 ---
 
 ## Quick Engineering Takeaways Across the Series
